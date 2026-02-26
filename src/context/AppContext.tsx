@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useReducer, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, ReactNode, useRef } from 'react';
 import { Project, Course, VetInfo } from '../types';
 import { initialVetInfo, initialProjects, initialCourses } from '../data/mockData';
+import { loadRemoteData, saveRemoteData, isRemoteSyncEnabled, RemoteAppData } from '../services/RemoteDataService';
 
 // Local storage keys
 const STORAGE_KEYS = {
@@ -38,6 +39,7 @@ interface AppState {
 }
 
 type AppAction =
+  | { type: 'HYDRATE_STATE'; payload: Partial<AppState> }
   | { type: 'UPDATE_VET_INFO'; payload: VetInfo }
   | { type: 'ADD_PROJECT'; payload: Project }
   | { type: 'UPDATE_PROJECT'; payload: Project }
@@ -56,6 +58,12 @@ const initialState: AppState = {
 
 function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
+    case 'HYDRATE_STATE':
+      if (action.payload.vetInfo) saveToStorage(STORAGE_KEYS.VET_INFO, action.payload.vetInfo);
+      if (action.payload.projects) saveToStorage(STORAGE_KEYS.PROJECTS, action.payload.projects);
+      if (action.payload.courses) saveToStorage(STORAGE_KEYS.COURSES, action.payload.courses);
+      if (typeof action.payload.darkMode === 'boolean') saveToStorage(STORAGE_KEYS.DARK_MODE, action.payload.darkMode);
+      return { ...state, ...action.payload };
     case 'UPDATE_VET_INFO':
       const newVetInfo = { ...state, vetInfo: action.payload };
       saveToStorage(STORAGE_KEYS.VET_INFO, action.payload);
@@ -112,6 +120,60 @@ const AppContext = createContext<{
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
+  const hydrationFinished = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const hydrateFromRemote = async () => {
+      if (!isRemoteSyncEnabled) {
+        hydrationFinished.current = true;
+        return;
+      }
+
+      try {
+        const remoteState = await loadRemoteData();
+        if (!cancelled && remoteState) {
+          dispatch({ type: 'HYDRATE_STATE', payload: remoteState });
+        }
+      } catch (error) {
+        console.error('Remote sync load failed:', error);
+      } finally {
+        if (!cancelled) {
+          hydrationFinished.current = true;
+        }
+      }
+    };
+
+    hydrateFromRemote();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isRemoteSyncEnabled || !hydrationFinished.current) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      const remotePayload: RemoteAppData = {
+        vetInfo: state.vetInfo,
+        projects: state.projects,
+        courses: state.courses,
+        darkMode: state.darkMode,
+      };
+
+      saveRemoteData(remotePayload).catch((error) => {
+        console.error('Remote sync save failed:', error);
+      });
+    }, 400);
+
+    return () => {
+      window.clearTimeout(timeout);
+    };
+  }, [state.vetInfo, state.projects, state.courses, state.darkMode]);
 
   return (
     <AppContext.Provider value={{ state, dispatch }}>

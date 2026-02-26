@@ -44,3 +44,20 @@ You don’t have to ever use `eject`. The curated feature set is suitable for sm
 You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
 
 To learn React, check out the [React documentation](https://reactjs.org/).
+
+## Remote Data Sync (all devices)
+
+This project now supports syncing admin changes across all devices using Firebase Realtime Database.
+
+1. Create a Firebase project and enable **Realtime Database**.
+2. Copy your database URL (example: `https://your-project-default-rtdb.firebaseio.com`).
+3. Create a `.env` file in project root and add:
+
+```bash
+REACT_APP_FIREBASE_DATABASE_URL=https://your-project-default-rtdb.firebaseio.com
+```
+
+4. Restart the app after changing `.env`.
+5. Deploy the site with the same environment variable configured on your hosting provider.
+
+If `REACT_APP_FIREBASE_DATABASE_URL` is missing, the app falls back to local storage only.

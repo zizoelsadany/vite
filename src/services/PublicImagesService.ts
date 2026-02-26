@@ -1,9 +1,11 @@
 // Public Images Service
-// This service handles saving images to the public directory for permanent access
+// This service handles saving images to browser storage and returns data URLs.
 
 export class PublicImagesService {
   private static instance: PublicImagesService;
   private images: { [key: string]: string } = {};
+  private readonly storageKey = 'vet-publicImages';
+  private readonly legacyStorageKey = 'publicImages';
 
   static getInstance(): PublicImagesService {
     if (!PublicImagesService.instance) {
@@ -12,16 +14,18 @@ export class PublicImagesService {
     return PublicImagesService.instance;
   }
 
-  // Save image to public storage
+  // Save image to localStorage for persistence
   saveImage(key: string, base64Data: string): void {
     this.images[key] = base64Data;
-    
-    // Save to localStorage for persistence
+
     try {
-      const existingImages = JSON.parse(localStorage.getItem('vet-publicImages') || '{}');
+      const existingImages = this.getAllImages();
       existingImages[key] = base64Data;
-      localStorage.setItem('vet-publicImages', JSON.stringify(existingImages));
-      console.log(`✅ Saved public image: ${key}`);
+      const serialized = JSON.stringify(existingImages);
+
+      // Keep both keys for backward compatibility.
+      localStorage.setItem(this.storageKey, serialized);
+      localStorage.setItem(this.legacyStorageKey, serialized);
     } catch (error) {
       console.error('Error saving public image:', error);
     }
@@ -29,14 +33,12 @@ export class PublicImagesService {
 
   // Get image by key
   getImage(key: string): string | null {
-    // Try memory first
     if (this.images[key]) {
       return this.images[key];
     }
 
-    // Try localStorage
     try {
-      const existingImages = JSON.parse(localStorage.getItem('vet-publicImages') || '{}');
+      const existingImages = this.getAllImages();
       if (existingImages[key]) {
         this.images[key] = existingImages[key];
         return existingImages[key];
@@ -48,18 +50,15 @@ export class PublicImagesService {
     return null;
   }
 
-  // Convert file to public image URL
+  // Convert file to base64. Returning base64 allows syncing image in project/course payload.
   async convertToPublicUrl(file: File, type: string, id: string): Promise<string> {
     const base64 = await this.fileToBase64(file);
     const imageKey = `${type}-${id}`;
-    const publicUrl = `/images/${imageKey}.jpg`;
-    
+
     this.saveImage(imageKey, base64);
-    
-    return publicUrl;
+    return base64;
   }
 
-  // Convert file to base64
   private fileToBase64(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -69,10 +68,22 @@ export class PublicImagesService {
     });
   }
 
-  // Get all images
+  // Get all images with fallback from legacy key
   getAllImages(): { [key: string]: string } {
     try {
-      return JSON.parse(localStorage.getItem('vet-publicImages') || '{}');
+      const currentImages = localStorage.getItem(this.storageKey);
+      if (currentImages) {
+        return JSON.parse(currentImages);
+      }
+
+      const legacyImages = localStorage.getItem(this.legacyStorageKey);
+      if (legacyImages) {
+        const parsedLegacy = JSON.parse(legacyImages);
+        localStorage.setItem(this.storageKey, JSON.stringify(parsedLegacy));
+        return parsedLegacy;
+      }
+
+      return {};
     } catch (error) {
       console.error('Error loading all public images:', error);
       return {};
@@ -82,12 +93,13 @@ export class PublicImagesService {
   // Delete image
   deleteImage(key: string): void {
     delete this.images[key];
-    
+
     try {
-      const existingImages = JSON.parse(localStorage.getItem('vet-publicImages') || '{}');
+      const existingImages = this.getAllImages();
       delete existingImages[key];
-      localStorage.setItem('vet-publicImages', JSON.stringify(existingImages));
-      console.log(`✅ Deleted public image: ${key}`);
+      const serialized = JSON.stringify(existingImages);
+      localStorage.setItem(this.storageKey, serialized);
+      localStorage.setItem(this.legacyStorageKey, serialized);
     } catch (error) {
       console.error('Error deleting public image:', error);
     }
@@ -96,8 +108,8 @@ export class PublicImagesService {
   // Clear all images
   clearAllImages(): void {
     this.images = {};
-    localStorage.removeItem('vet-publicImages');
-    console.log('✅ Cleared all public images');
+    localStorage.removeItem(this.storageKey);
+    localStorage.removeItem(this.legacyStorageKey);
   }
 }
 

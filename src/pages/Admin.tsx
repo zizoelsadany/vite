@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { Project, Course, VetInfo } from '../types';
 import { Plus, Edit2, Trash2, Save, X, Upload, User, Briefcase, BookOpen, LogOut, Lock, Eye, EyeOff } from 'lucide-react';
 import DataBackup from '../components/DataBackup';
+import ImageBackup from '../components/ImageBackup';
+import ImageConverter from '../components/ImageConverter';
 import { publicImagesService } from '../services/PublicImagesService';
 import PublicImage from '../components/PublicImage';
 
@@ -11,7 +13,7 @@ const Admin: React.FC = () => {
   const { state, dispatch } = useApp();
   const { isAuthenticated, login, logout } = useAuth();
   const { vetInfo, projects, courses } = state;
-  const [activeTab, setActiveTab] = useState<'vetInfo' | 'projects' | 'courses' | 'backup'>('vetInfo');
+  const [activeTab, setActiveTab] = useState<'vetInfo' | 'projects' | 'courses' | 'backup' | 'images' | 'converter'>('vetInfo');
   const [editingVetInfo, setEditingVetInfo] = useState<VetInfo>(vetInfo);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
@@ -234,6 +236,28 @@ const Admin: React.FC = () => {
           >
             <BookOpen className="h-4 w-4 mr-2" />
             Courses
+          </button>
+          <button
+            onClick={() => setActiveTab('converter')}
+            className={`flex items-center py-2 px-1 border-b-2 font-medium text-sm ${
+              activeTab === 'converter'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
+            }`}
+          >
+            <Upload className="h-4 w-4 mr-2" />
+            Converter
+          </button>
+          <button
+            onClick={() => setActiveTab('images')}
+            className={`flex items-center py-2 px-1 border-b-2 font-medium text-sm ${
+              activeTab === 'images'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
+            }`}
+          >
+            <Upload className="h-4 w-4 mr-2" />
+            Images
           </button>
           <button
             onClick={() => setActiveTab('backup')}
@@ -679,6 +703,16 @@ const Admin: React.FC = () => {
           ))}
         </div>
       </div>
+    )}
+
+    {/* Converter Tab */}
+    {activeTab === 'converter' && (
+      <ImageConverter />
+    )}
+
+    {/* Images Tab */}
+    {activeTab === 'images' && (
+      <ImageBackup />
     )}
 
     {/* Backup Tab */}
